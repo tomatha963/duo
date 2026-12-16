@@ -47,7 +47,7 @@ svg.lucide{width:20px;height:20px;stroke-width:1.8;flex:none}
 .logo i::before{left:0;background:#f3f3f0}.logo i::after{left:10px;background:var(--mint);mix-blend-mode:normal;opacity:.95}
 .nav{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;color:#c9c9c4;text-decoration:none;font-weight:500;min-height:44px;position:relative}
 .nav:hover{background:#1b1b1d;color:#fff}
-.nav.on{background:var(--mint);color:#0c0c0d}
+.nav.on,.nav.on:hover{background:transparent;color:#0c0c0d}
 .nav .dot{margin-left:auto;background:var(--coral);color:#fff;font-size:12px;font-weight:600;border-radius:99px;padding:1px 7px}
 .nav.on .dot{background:#0c0c0d}
 .couple{margin-top:auto;padding:14px;border-radius:16px;background:#161618;display:grid;gap:10px;font-size:14px}
@@ -64,7 +64,7 @@ svg.lucide{width:20px;height:20px;stroke-width:1.8;flex:none}
  .main{padding-top:18px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:30;background:var(--side);border-radius:24px;padding:6px;box-shadow:0 12px 40px #0004}
  .tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;color:#a9a9a4;text-decoration:none;font-size:11px;font-weight:500;padding:7px 0;border-radius:18px;min-height:48px;justify-content:center}
- .tabs a.on{color:#0c0c0d;background:var(--mint)}
+ .tabs a.on{color:#0c0c0d}
  .tabs .plus{background:var(--mint);color:#0c0c0d;width:52px;height:52px;border-radius:50%;margin:auto;display:grid;place-items:center;border:0;box-shadow:0 6px 20px #b8f5d066}
  .tabs .plus svg{width:26px;height:26px}
 }
@@ -244,8 +244,9 @@ textarea.inp{padding:12px 14px;min-height:80px;resize:vertical}
 @media(min-width:900px){.toast{bottom:30px}}
 table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line)}
-.view{animation:vin .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes vin{from{opacity:0;transform:translateY(8px)}}
+#main{overflow-x:clip}
+.view>:not(.grid),.view>.grid>*{animation:vin .55s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes vin{from{opacity:0;transform:translate(var(--dx,0px),16px) scale(.985)}}
 .skel{height:330px;border-radius:30px;background:linear-gradient(90deg,var(--soft),var(--soft2),var(--soft));background-size:200% 100%;animation:sk 1.2s infinite linear}
 @keyframes sk{to{background-position:-200% 0}}
 .proj{width:100%;height:240px;display:block}
@@ -263,6 +264,22 @@ body.gated .app,body.gated .tabs{display:none}body.gated #gate{display:grid}
 .steps{display:grid;gap:10px;counter-reset:s;padding:0;margin:0;list-style:none}
 .steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;font-size:15px}
 .steps li::before{counter-increment:s;content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 14px var(--hd)}
+/* toucher */
+:is(.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row){position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent;transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .25s,color .25s,box-shadow .25s}
+:is(.btn,.chip,.ib,.tabs a,.tabs .plus,.mon button):not(:disabled):active{transform:scale(.92);transition-duration:.1s}
+:is(.nav,button.row):active{transform:scale(.97);transition-duration:.1s}
+@media(hover:hover){.btn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px #0008}}
+.tabs .plus svg{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}.tabs .plus:active svg{transform:rotate(90deg)}
+.rip{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.24;transform:scale(0);animation:rip .6s cubic-bezier(.2,.8,.2,1) forwards;z-index:-1}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.pop{animation:pop .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.06)}to{transform:none}}
+/* pastille qui glisse d’un onglet à l’autre */
+.pill{position:absolute;left:0;top:0;background:var(--mint);pointer-events:none;z-index:0;transition:transform .55s cubic-bezier(.34,1.25,.64,1),width .55s cubic-bezier(.34,1.25,.64,1),height .55s cubic-bezier(.34,1.25,.64,1),opacity .25s}
+.tabs .pill{border-radius:18px}.side .pill{border-radius:14px}
+.tabs a,.tabs .plus,.nav{z-index:1}
+.tabs a.on svg,.nav.on svg{animation:tabpop .55s cubic-bezier(.34,1.56,.64,1)}
+@keyframes tabpop{40%{transform:translateY(-3px) scale(1.2) rotate(-6deg)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -459,12 +476,22 @@ const NAV=[['accueil','Accueil','layout-dashboard'],['depenses','Dépenses','rec
 const route=()=>{const h=location.hash.slice(1);return NAV.some(n=>n[0]===h)?h:'accueil'};
 
 function chrome(){const r=route(),n=unread()+alerts().length;
- $('#side').innerHTML=`<div class="logo"><i></i>Duo</div>${NAV.map(([id,l,i])=>`<a class="nav ${r===id?'on':''}" href="#${id}">${ic(i)}${l}${id==='alertes'&&n?`<span class="dot">${n}</span>`:''}</a>`).join('')}
+ const side=`<i class="pill"></i><div class="logo"><i></i>Duo</div>${NAV.map(([id,l,i])=>`<a class="nav" data-r="${id}" href="#${id}">${ic(i)}${l}${id==='alertes'&&n?`<span class="dot">${n}</span>`:''}</a>`).join('')}
  <button class="btn mint" data-act="add" style="margin:14px 4px 0">${ic('plus')}Ajouter</button>
  <div class="couple">${memberIds().length?memberIds().map(id=>`<div class="who">${av(id)}<span>${esc(nm(id))}${id===me?' <span class="mut">(vous)</span>':''}</span></div>`).join(''):'<span class="mut">Votre foyer</span>'}${memberIds().length<2&&hcode?`<span class="xs" style="color:#a09f9a">Code d’invitation pour votre partenaire : <b style="color:#f3f3f0;letter-spacing:.08em">${esc(hcode)}</b></span>`:''}</div>`;
- $('#top').innerHTML=`<div class="logo"><i></i>Duo</div><a class="ib" href="#alertes" aria-label="Alertes">${ic('bell')}${n?'<span class="bd"></span>':''}</a><button class="ib" data-act="menu" aria-label="Plus de pages">${ic('menu')}</button>`;
+ if(side!==chrome.side){chrome.side=side;$('#side').innerHTML=side}
+ const top=`<div class="logo"><i></i>Duo</div><a class="ib" href="#alertes" aria-label="Alertes">${ic('bell')}${n?'<span class="bd"></span>':''}</a><button class="ib" data-act="menu" aria-label="Plus de pages">${ic('menu')}</button>`;if(top!==chrome.top){chrome.top=top;$('#top').innerHTML=top}
  const T=[['accueil','Accueil','layout-dashboard'],['depenses','Dépenses','receipt'],null,['analyse','Analyse','sparkles'],['conseiller','Conseils','shield-check']];
- $('#tabs').innerHTML=T.map(t=>t?`<a href="#${t[0]}" class="${r===t[0]?'on':''}">${ic(t[2])}${t[1]}</a>`:`<button class="plus" data-act="add" aria-label="Ajouter une dépense">${ic('plus')}</button>`).join('')}
+ const tabs='<i class="pill"></i>'+T.map(t=>t?`<a href="#${t[0]}" data-r="${t[0]}">${ic(t[2])}${t[1]}</a>`:`<button class="plus" data-act="add" aria-label="Ajouter une dépense">${ic('plus')}</button>`).join('');if(tabs!==chrome.tabs){chrome.tabs=tabs;$('#tabs').innerHTML=tabs}
+ document.querySelectorAll('#side .nav,#tabs a').forEach(a=>{const on=a.dataset.r===r;if(a.classList.contains('on')!==on){a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}});
+ requestAnimationFrame(pills);clearTimeout(chrome.t);chrome.t=setTimeout(pills,800)}
+// place la pastille sous l’onglet actif ; si la barre vient d’être reconstruite, elle repart de sa dernière position
+const pillAt={};
+function pills(){for(const box of ['#tabs','#side']){const c=$(box),p=c&&c.querySelector('.pill');if(!p)continue;const a=c.querySelector('.on');
+  if(!a||!a.offsetWidth){p.style.opacity=0;continue}const g={x:a.offsetLeft,y:a.offsetTop,w:a.offsetWidth,h:a.offsetHeight},put=v=>{p.style.width=v.w+'px';p.style.height=v.h+'px';p.style.transform=`translate(${v.x}px,${v.y}px)`};
+  if(!p.dataset.ok){p.dataset.ok=1;p.style.transition='none';put(pillAt[box]||g);p.offsetWidth;p.style.transition=''}
+  p.style.opacity=1;put(g);pillAt[box]=g}}
+addEventListener('resize',()=>requestAnimationFrame(pills));
 
 const monthNav=()=>`<div class="mon"><button data-act="mprev" aria-label="Mois précédent">${ic('chevron-left')}</button><b>${monthName(ui.month)}</b><button data-act="mnext" aria-label="Mois suivant" ${ui.month>=ym(today())?'disabled style="opacity:.3"':''}>${ic('chevron-right')}</button></div>`;
 const demoBar=()=>mode==='demo'?`<div class="demo">${ic('info')}<span>Mode démonstration : données d’exemple, rien n’est enregistré.</span></div>`:(S.cfg.demo?`<div class="demo">${ic('info')}<span>Des exemples sont chargés pour découvrir l’app.</span><button class="btn sm ghost" data-act="demo-clear" style="margin-left:auto">Effacer les exemples</button></div>`:'');
@@ -629,11 +656,14 @@ function vReglages(){const mine=S.members[me]||{};
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 
 const VIEWS={accueil:vAccueil,depenses:vDepenses,analyse:vAnalyse,conseiller:vConseiller,objectifs:vObjectifs,budgets:vBudgets,alertes:vAlertes,reglages:vReglages};
-let pending=false,lastRoute='';
+let pending=false,lastRoute='',tap=null;
 function render(){if(mode==='loading')return;chrome();
  const ae=document.activeElement;if($('#main').contains(ae)&&ae.matches('input,textarea,select')){pending=true;icons();return}
  pending=false;const r=route();if(mode==='live'&&!S.members[me]&&r!=='reglages'){$('#main').innerHTML=vOnboard();icons();return}
- const y=scrollY;$('#main').innerHTML=`<div class="${r!==lastRoute?'view':''}">${VIEWS[r]()}</div>`;if(r===lastRoute)scrollTo(0,y);lastRoute=r;
+ const y=scrollY,oi=NAV.findIndex(n=>n[0]===lastRoute),ni=NAV.findIndex(n=>n[0]===r),dir=oi<0||ni<0?0:Math.sign(ni-oi);$('#main').innerHTML=`<div class="${r!==lastRoute?'view':''}">${VIEWS[r]()}</div>`;if(r===lastRoute)scrollTo(0,y);
+ const v=r!==lastRoute&&$('#main .view');if(v){v.style.setProperty('--dx',dir*40+'px');v.querySelectorAll(':scope>:not(.grid),:scope>.grid>*').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,8)))}
+ lastRoute=r;
+ if(tap&&performance.now()-tap.t<1500){const m=[...$('#main').querySelectorAll('[data-act]')].find(e=>e.dataset.act===tap.a&&JSON.stringify(e.dataset)===tap.k);if(m){m.classList.add('pop');m.addEventListener('animationend',()=>m.classList.remove('pop'),{once:true})}tap=null}
  icons();draw();if(r==='alertes'||r==='reglages')notifUI();
  const big=$('.hero .big');if(big&&!reduce&&!big.dataset.done&&!render.counted){render.counted=1;const to=+big.dataset.count,t0=performance.now();const f=n=>{const k=Math.min(1,(n-t0)/900),e=1-(1-k)**3;big.textContent=eur0(to*e);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
@@ -870,6 +900,11 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.form?.id==='ftx'&&t.name==='label'&&t.value){const g=guessCat(t.value);if(g!=='autre'){const r=t.form.querySelector(`[name=cat][value=${g}]`);if(r)r.checked=true}}
  if(t.id==='csv'&&t.files[0]){const txt=await t.files[0].text();imp=parseCSV(txt);if(!imp.length){$('#impv').innerHTML='<p class="sm" style="color:var(--coral)">Aucune opération reconnue. Vérifiez qu’il s’agit d’un export CSV avec des colonnes date, libellé et montant.</p>';return}impView()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='cmsg'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#fchat').requestSubmit()}});
+
+document.addEventListener('touchstart',()=>{},{passive:true});
+document.addEventListener('pointerdown',e=>{const d=e.target.closest('#main [data-act]');tap=d?{a:d.dataset.act,k:JSON.stringify(d.dataset),t:performance.now()}:null;
+ if(reduce)return;const el=e.target.closest('.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row');if(!el||el.disabled)return;
+ const b=el.getBoundingClientRect(),z=Math.max(b.width,b.height)*2.2,sp=document.createElement('span');sp.className='rip';sp.style.cssText=`width:${z}px;height:${z}px;left:${e.clientX-b.left-z/2}px;top:${e.clientY-b.top-z/2}px`;el.appendChild(sp);sp.addEventListener('animationend',()=>sp.remove())},{passive:true});
 addEventListener('hashchange',()=>{render.counted=0;if(veil.classList.contains('on'))close();render();scrollTo(0,0)});
 
 /* ---------- demo data ---------- */
