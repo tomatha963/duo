@@ -264,10 +264,20 @@ body.gated .app,body.gated .tabs{display:none}body.gated #gate{display:grid}
 .steps{display:grid;gap:10px;counter-reset:s;padding:0;margin:0;list-style:none}
 .steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;font-size:15px}
 .steps li::before{counter-increment:s;content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 14px var(--hd)}
+.bank{background:var(--soft);border-radius:var(--r);padding:18px 20px;margin-bottom:22px;display:grid;gap:12px}
+.bank .bh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bank .l{font-size:14px;color:var(--mut);display:flex;gap:6px;align-items:center}.bank .l svg{width:16px;height:16px}
+.bank .bl{display:flex;flex-wrap:wrap;gap:14px 40px}.bank .bl div{display:grid;gap:2px}
+.bank .bl b{font:700 30px/1.1 var(--hd);letter-spacing:-.02em}.bank .bl b.neg{color:var(--coral)}
+.bank .tot{padding-left:40px;border-left:1.5px solid var(--line)}
+@media(max-width:600px){.bank .bl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.bank .tot{grid-column:1/-1;padding:10px 0 0;border-left:0;border-top:1.5px solid var(--line)}.bank .bl b{font-size:25px}}
+.bankcta{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:var(--soft);border-radius:var(--r);padding:16px 20px;margin-bottom:22px;color:var(--ink);font:inherit}
+.bankcta small{display:block;color:var(--mut);font-size:14px;margin-top:2px}.bankcta>svg{width:22px;height:22px}
+.amt .ib{color:#0c0c0d;align-self:center}
 /* toucher */
-:is(.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row){position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent;transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .25s,color .25s,box-shadow .25s}
+:is(.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row,.bankcta){position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent;transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .25s,color .25s,box-shadow .25s}
 :is(.btn,.chip,.ib,.tabs a,.tabs .plus,.mon button):not(:disabled):active{transform:scale(.92);transition-duration:.1s}
-:is(.nav,button.row):active{transform:scale(.97);transition-duration:.1s}
+:is(.nav,button.row,.bankcta):active{transform:scale(.97);transition-duration:.1s}
 @media(hover:hover){.btn:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 24px -12px #0008}}
 .tabs .plus svg{transition:transform .45s cubic-bezier(.34,1.56,.64,1)}.tabs .plus:active svg{transform:rotate(90deg)}
 .rip{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.24;transform:scale(0);animation:rip .6s cubic-bezier(.2,.8,.2,1) forwards;z-index:-1}
@@ -409,6 +419,26 @@ function allTx(){const out=[];
  for(const [id,t] of Object.entries(S.tx)){const d=t.vis==='surprise'&&t.createdBy===me?S.priv[id]:null;out.push({...t,id,detail:d})}
  for(const [id,p] of Object.entries(S.priv))if(p.type==='secret')out.push({...p,id,vis:'secret'});
  return out.sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))}
+// solde bancaire : le montant donné par la banque à une date (gardé en privé), puis + rentrées − dépenses payées par la personne
+function balanceOf(id){const b=id===me?S.priv.bank:null;if(!b||!isFinite(+b.ref))return null;let v=+b.ref;
+ for(const t of allTx()){if(t.by!==id)continue;if(!(t.date>b.date||(t.date===b.date&&!t.imported&&(t.ts||0)>(b.ts||0))))continue;v+=t.kind==='in'?+t.amt:-t.amt}return Math.round(v*100)/100}
+const shownBalance=id=>id===me?balanceOf(me):(isFinite(+S.members[id]?.bnow)&&S.members[id]?.bnow!==null&&S.members[id]?.bnow!==undefined?+S.members[id].bnow:null);
+const partnerId=()=>memberIds().find(i=>i!==me);
+// publie mon solde calculé pour que mon ou ma partenaire le voie (ses appareils n’ont pas mes achats secrets)
+function syncBal(){const m=S.members[me];if(!me||!m)return;const b=S.priv.bank,v=b&&b.share!==false?balanceOf(me):null;
+ if(v===null){if(m.bnow!==undefined){const {bnow,bat,...rest}=m;store.put('members',me,rest).catch(()=>{})}return}
+ if(m.bnow!==v)store.put('members',me,{...m,bnow:v,bat:Date.now()}).catch(()=>{})}
+function bankCard(){const ids=memberIds(),mine=balanceOf(me),b=S.priv.bank;
+ const rows=ids.map(i=>[i,shownBalance(i)]).filter(([,v])=>v!==null);
+ if(!rows.length)return `<button class="bankcta" data-act="bank">${ic('landmark')}<span><b>Suivez votre vrai solde bancaire</b><small>Entrez le montant affiché par votre banque : Duo le tient à jour avec vos dépenses et vos rentrées.</small></span>${ic('chevron-right')}</button>`;
+ return `<section class="bank"><div class="bh"><span class="l">${ic('landmark')}Sur nos comptes</span><button class="btn sm ghost" data-act="bank">${ic('refresh-cw')}${mine===null?'Ajouter mon solde':'Recaler'}</button></div>
+ <div class="bl">${rows.map(([i,v])=>`<div><span class="mut sm">${esc(nm(i))}${i===me?' (vous)':''}</span><b class="${v<0?'neg':''}">${eur(v)}</b></div>`).join('')}${rows.length>1?`<div class="tot"><span class="mut sm">Total</span><b>${eur(sum(rows,r=>r[1]))}</b></div>`:''}</div>
+ ${b?`<p class="xs mut">Votre solde du ${b.date.split('-').reverse().join('/')}, plus les rentrées et moins les dépenses que vous avez payées depuis. Pensez à ajouter votre salaire quand il tombe, et recalez de temps en temps.</p>`:''}</section>`}
+function bankSheet(){const b=S.priv.bank,v=balanceOf(me),p=partnerId();
+ open(`<form id="fbank">${shHead('Mon solde bancaire')}<p class="sm mut">Entrez le montant affiché aujourd’hui dans l’app de votre banque. Duo le fait ensuite évoluer : il retire les dépenses que vous payez et ajoute les rentrées que vous enregistrez. Les dépenses « Commun » ne le touchent pas.</p>
+ <label class="amt"><button type="button" class="ib" data-act="bank-neg" aria-label="Changer le signe (découvert)">${ic('diff')}</button><input name="v" inputmode="decimal" placeholder="0" value="${v!==null?v.toFixed(2).replace('.',','):''}" required autofocus aria-label="Solde du compte"><span>€</span></label>
+ ${p?`<label style="display:flex;gap:10px;align-items:center" class="sm"><span class="sw"><input type="checkbox" name="share" ${b?.share===false?'':'checked'}><span></span></span>Montrer mon solde à ${esc(nm(p))}</label>`:''}
+ <button class="btn">${ic('check')}Enregistrer</button>${b?`<button class="btn line" type="button" data-act="bank-off">Ne plus suivre mon solde</button>`:''}</form>`)}
 const labelOf=t=>t.vis==='surprise'?(t.detail?.label||'Surprise'):(t.label||CAT[t.cat]?.n||'Dépense');
 const catOf=t=>t.vis==='surprise'&&t.detail?.cat?t.detail.cat:t.cat;
 function stats(m,txs=allTx()){
@@ -522,6 +552,7 @@ function vAccueil(){const m=ui.month,st=stats(m),isNow=m===ym(today());
  <p class="sub">${st.income?`Sur ${eur0(st.income)} de revenus : ${eur0(st.spent)} dépensés et ${eur0(st.saved)} épargnés.${isNow&&d>2?` À ce rythme, vous finirez le mois à <b>${proj>=0?'+':'−'}${eur0(Math.abs(proj))}</b>.`:''}`:'Indiquez vos revenus dans les réglages, puis ajoutez vos premières dépenses : Duo calcule le reste.'}</p>
  ${st.income?`<div class="pace" aria-label="Budget utilisé ${pct(used)}"><i style="width:${used*100}%"></i><u style="left:${prog*100}%"></u></div><div class="legend"><span>${pct(used)} du budget utilisé</span><span>${isNow?`jour ${d} sur ${D}`:'mois terminé'}</span></div>`:`<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#reglages">${ic('settings')}Mes revenus</a>${mode==='live'&&!allTx().length?`<button class="btn line" data-act="demo-load" style="box-shadow:inset 0 0 0 1.5px #0c0c0d40">Voir avec des exemples</button>`:''}</div>`}</div>
  <img src="${IMG.home}" alt="Tirelire en forme de maison où tombent deux pièces"></section>
+ ${bankCard()}
  <div class="kpis">
   <div class="kpi"><span class="l">${ic('wallet')}Dépensé</span><span class="num">${eur0(st.spent)}</span><span class="d ${dl>0?'up':'dn'}">${pv.spent?`${dl>0?'+':''}${pct(dl)} vs ${monthShort(addM(m,-1))}`:'—'}</span></div>
   <div class="kpi"><span class="l">${ic('piggy-bank')}Épargné</span><span class="num">${eur0(st.saved)}</span><span class="d mut">${st.income?pct(st.saved/st.income)+' des revenus':'—'}</span></div>
@@ -644,6 +675,7 @@ function vReglages(){const mine=S.members[me]||{};
  <form class="card c6" id="fme"><h3>Mon profil</h3>
   <label class="fld"><span>Prénom affiché</span><input class="inp" name="nick" value="${esc(mine.nick||'')}" maxlength="30"></label>
   <label class="fld"><span>Revenu net mensuel</span><input class="inp" name="income" inputmode="decimal" value="${mine.income||''}" placeholder="2 100"></label>
+  <div class="fld"><span>Solde de mon compte</span><button type="button" class="btn line" data-act="bank">${ic('landmark')}${balanceOf(me)===null?'Entrer mon solde bancaire':eur(balanceOf(me))+' · Recaler'}</button></div>
   <button class="btn">${ic('check')}Enregistrer</button></form>
  <form class="card c6" id="fhome"><h3>Le foyer</h3>
   <label class="fld"><span>Épargne disponible (livrets)</span><input class="inp" name="savings" inputmode="decimal" value="${S.cfg.savings||''}" placeholder="8 000"></label>
@@ -668,7 +700,7 @@ function render(){if(mode==='loading')return;chrome();
  const v=r!==lastRoute&&$('#main .view');if(v){v.style.setProperty('--dx',dir*40+'px');v.querySelectorAll(':scope>:not(.grid),:scope>.grid>*').forEach((e,i)=>e.style.setProperty('--i',Math.min(i,8)))}
  lastRoute=r;
  if(tap&&performance.now()-tap.t<1500){const m=[...$('#main').querySelectorAll('[data-act]')].find(e=>e.dataset.act===tap.a&&JSON.stringify(e.dataset)===tap.k);if(m){m.classList.add('pop');m.addEventListener('animationend',()=>m.classList.remove('pop'),{once:true})}tap=null}
- icons();draw();if(r==='alertes'||r==='reglages')notifUI();
+ icons();draw();if(r==='alertes'||r==='reglages')notifUI();syncBal();
  const big=$('.hero .big');if(big&&!reduce&&!big.dataset.done&&!render.counted){render.counted=1;const to=+big.dataset.count,t0=performance.now();const f=n=>{const k=Math.min(1,(n-t0)/900),e=1-(1-k)**3;big.textContent=eur0(to*e);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pending)render()},0));
 
@@ -875,6 +907,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'budgets':budgetSheet();break;
  case 'bud-sug':sheet.querySelectorAll('#fbud input').forEach(i=>{if(!i.value&&i.placeholder)i.value=i.placeholder});break;
  case 'import':importSheet();break;
+ case 'bank':bankSheet();break;
+ case 'bank-neg':{const i=sheet.querySelector('[name=v]');const v=i.value.trim();i.value=v.startsWith('-')||v.startsWith('−')?v.slice(1):'-'+v;i.focus();break}
+ case 'bank-off':close();await store.del('priv','bank');toast('Suivi du solde arrêté');break;
  case 'imp-go':impGo();break;
  case 'claude-analyse':claudeAnalyse();break;
  case 'claude-rates':claudeRates();break;
@@ -900,6 +935,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  if(f.id==='fgoal'){const id=f.dataset.id||uid(),t=num(f.target.value);if(!(t>0))return toast('Montant visé invalide');const old=S.goals[f.dataset.id]||{};close();await store.put('goals',id,{...old,name:f.name.value.trim(),target:t,saved:num(f.saved.value)||0,date:f.date.value||'',ts:old.ts||Date.now()});if(!f.dataset.id)feed(`a créé l’objectif « ${f.name.value.trim()} »`);return}
  if(f.id==='fsub'){const id=f.dataset.id||uid(),a=num(f.amt.value);if(!(a>0))return toast('Montant invalide');close();await store.put('subs',id,{name:f.name.value.trim(),amt:a,day:Math.min(31,Math.max(1,+f.day.value||1)),cat:f.cat.value});return}
  if(f.id==='fwish'){const p=num(f.price.value);if(!(p>0))return toast('Prix invalide');close();await store.put('wish',uid(),{name:f.name.value.trim(),price:p,by:me,ts:Date.now()});toast('Rendez-vous dans 72 h');return}
+ if(f.id==='fbank'){const v=num(String(f.v.value).replace('−','-'));if(!isFinite(v))return toast('Montant invalide');const share=f.share?f.share.checked:true;document.activeElement?.blur?.();close();await store.put('priv','bank',{type:'bank',ref:v,date:today(),ts:Date.now(),share});toast('Solde enregistré');return}
  if(f.id==='fbud'){const b={};for(const c of CATS){const v=num(f[c.id]?.value);if(v>0)b[c.id]=v}close();await store.cfg({budgets:b});toast('Budgets enregistrés');return}
  if(f.id==='ffund'){const v=num(f.v.value);if(!(v>0))return toast('Montant invalide');close();return fund(f.dataset.id,v)}
  if(f.id==='fme'||f.id==='fjoin'){const old=S.members[me]||{};const ids=memberIds();const nick=f.nick.value.trim();
@@ -925,7 +961,7 @@ document.addEventListener('keydown',e=>{if(e.target.id==='cmsg'&&e.key==='Enter'
 
 document.addEventListener('touchstart',()=>{},{passive:true});
 document.addEventListener('pointerdown',e=>{const d=e.target.closest('#main [data-act]');tap=d?{a:d.dataset.act,k:JSON.stringify(d.dataset),t:performance.now()}:null;
- if(reduce)return;const el=e.target.closest('.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row');if(!el||el.disabled)return;
+ if(reduce)return;const el=e.target.closest('.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row,.bankcta');if(!el||el.disabled)return;
  const b=el.getBoundingClientRect(),z=Math.max(b.width,b.height)*2.2,sp=document.createElement('span');sp.className='rip';sp.style.cssText=`width:${z}px;height:${z}px;left:${e.clientX-b.left-z/2}px;top:${e.clientY-b.top-z/2}px`;el.appendChild(sp);sp.addEventListener('animationend',()=>sp.remove())},{passive:true});
 addEventListener('hashchange',()=>{render.counted=0;if(veil.classList.contains('on'))close();render();scrollTo(0,0)});
 
@@ -950,6 +986,7 @@ async function clearDemo(){const ids=Object.entries(S.tx).filter(([,t])=>t.demo)
 function startDemo(){mode='demo';me='m1';S.members={m1:{nick:'Alex',income:2350,joined:1},m2:{nick:'Sam',income:2050,joined:2}};
  for(const {id,...t} of demoSet('m1','m2'))S.tx[id]=t;
  const s1=uid();S.tx[s1]={amt:65,kind:'out',date:today(),by:'m1',pour:'perso',createdBy:'m1',ts:Date.now(),vis:'surprise',cat:'cadeaux',label:'',note:''};S.priv[s1]={type:'detail',label:'Bracelet pour l’anniversaire de Sam',cat:'cadeaux',note:''};
+ S.priv.bank={type:'bank',ref:1912.4,date:ymdOf(new Date(Date.now()-6*864e5)),ts:1,share:true};S.members.m2.bnow=2284.15;
  S.priv.sec1={type:'secret',amt:42,kind:'out',date:today(),by:'m1',pour:'perso',createdBy:'m1',ts:Date.now()-5,cat:'loisirs',label:'Réservation du restaurant surprise',note:''};
  S.subs={a:{name:'Netflix',amt:17.99,day:6,cat:'abonnements'},b:{name:'Spotify',amt:10.99,day:8,cat:'abonnements'},c:{name:'Salle de sport',amt:29.9,day:new Date().getDate()+1>28?1:new Date().getDate()+1,cat:'loisirs'}};
  S.goals={g1:{name:'Vacances en Italie',target:2400,saved:950,date:`${new Date().getFullYear()+1}-07-01`,ts:1},g2:{name:'Apport appartement',target:20000,saved:6200,date:`${new Date().getFullYear()+3}-01-01`,ts:2}};
