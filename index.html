@@ -394,6 +394,10 @@ const store={
   const r=col==='priv'?await sb.from('private_items').upsert({user_id:me,id,data}):await sb.from('items').upsert({household_id:hh,col,id,data});if(r.error)fail(r.error);saveCache()},
  async del(col,id){delete S[col][id];schedule();if(mode!=='live')return;
   const r=col==='priv'?await sb.from('private_items').delete().eq('user_id',me).eq('id',id):await sb.from('items').delete().eq('household_id',hh).eq('col',col).eq('id',id);if(r.error)fail(r.error);saveCache()},
+ async putMany(col,list){for(const [id,data] of list)S[col][id]=data;schedule();if(mode!=='live'||!list.length)return;
+  for(let i=0;i<list.length;i+=200){const part=list.slice(i,i+200);
+   const r=col==='priv'?await sb.from('private_items').upsert(part.map(([id,data])=>({user_id:me,id,data}))):await sb.from('items').upsert(part.map(([id,data])=>({household_id:hh,col,id,data})));
+   if(r.error){for(const [id] of list.slice(i))delete S[col][id];schedule();fail(r.error)}}saveCache()},
  async cfg(patch){await store.put('cfg','main',{...S.cfg,...patch})}};
 async function push(text,to='partner'){if(mode!=='live'||!sb)return;try{await sb.functions.invoke('notify',{body:{text,to}})}catch(e){}}
 async function feed(text,type='info',notify=true){if(!me)return;const id=uid();await store.put('feed',id,{ts:Date.now(),by:me,text,type}).catch(()=>{});
@@ -764,28 +768,46 @@ function menuSheet(){open(`${shHead('Menu')}<div class="list">${NAV.map(([id,l,i
 let imp=[];
 function importSheet(){open(`${shHead('Importer un relevé')}<p class="sm">Exportez un fichier CSV depuis l’espace client de votre banque, puis choisissez-le ici. Duo reconnaît la date, le libellé et le montant, devine la catégorie et ignore les doublons.</p>
  <label class="btn ghost" style="cursor:pointer">${ic('upload')}Choisir un fichier CSV<input type="file" id="csv" accept=".csv,text/csv,.txt" hidden></label><div id="impv"></div>`)}
+// libellé bancaire brut → nom lisible (« CARTE X1234 14/12 CARREFOUR CITY » → « Carrefour City »)
+function cleanLabel(l){l=String(l).replace(/^CARTE X?\d*\s+RETRAIT DAB\b.*$/i,'Retrait d’espèces').replace(/^CARTE X?\d*\s+TRANSF\s+\d\d\/\d\d\s+/i,'Transfert ').replace(/^CARTE X?\d*\s+\d\d\/\d\d\s+/i,'')
+  .replace(/^(\d+\s+)?VIR(EMENT)?\s+INSTANTANE\s+EMIS\s+(\S+\s+)?POUR:\s*(.*?)(\s+\d\d\s+\d\d\s+.*)?$/i,'Virement à $4').replace(/\s+IBAN:.*$/i,'').replace(/\s+COMMERCE ELECTRONIQUE\b/i,'').replace(/\s+\d+,\d\d\s+[A-Z]{3}\b.*$/,'').replace(/\*+\d*\*?$/,'').replace(/^PRELEVEMENT EUROPEEN\s+(POUR CPTE\s+)?DE:\s*/i,'')
+  .replace(/^VIR(EMENT)?\s+(INST\s+)?(RE(CU)?|EMIS)?\s*\d*\s*(WERO\s+)?DE:\s*/i,'Virement de ').replace(/^\d{4,}\s+VIR(EMENT)?\s+/i,'Virement ')
+  .replace(/\s+(DATE|REF|ID|MOTIF|MANDAT|PROVENANCE)\s*:?.*$/i,'').replace(/:\s*\d\d\/\d\d\/\d{4}.*$/,'').replace(/\s+\d{6,}\b/g,'').replace(/\s+/g,' ').trim();
+ if(l&&(l.match(/\p{Lu}/gu)||[]).length>.6*(l.match(/\p{L}/gu)||[1]).length)l=l.toLowerCase().replace(/(^|[\s\-'.(\/])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());return l.slice(0,80)}
+// catégorie fournie par la banque → catégorie Duo
+const BANK=[['factures',/assurance|t[ée]l[ée]phon|internet|[ée]nergie|[ée]lectricit|gaz|eau\b|cr[ée]dit|emprunt|imp[ôo]t|taxe|frais bancaires/],['epargne',/[ée]pargne|placement/],
+ ['courses',/alimentation|supermarch|courses/],['restaurants',/restaurant|bar|fast.?food|caf[ée]/],['logement',/loyer|logement|travaux|charges/],['sante',/sant[ée]|pharma|m[ée]decin|mutuelle|dentaire|optique/],
+ ['voyages',/voyage|h[ôo]tel|longue distance|vacances/],['transport',/carburant|parking|p[ée]age|taxi|transport|auto|moto|v[ée]hicule/],['abonnements',/abonnement/],
+ ['cadeaux',/cadeau|solidarit|don\b/],['loisirs',/loisir|club|divertissement|culture|sport\b|sortie/],['shopping',/v[êe]tement|[ée]lectronique|mobilier|[ée]lectrom|d[ée]coration|livres|bijoux|jouets|[ée]quipement|bricolage|jardin|bien.?[êe]tre|coiffeur|parfum|tabac|animaux|shopping/]];
+const bankCat=s=>{s=s.toLowerCase();for(const [c,r] of BANK)if(r.test(s))return c;return 'autre'};
 function parseCSV(text){const lines=text.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(lines.length<2)return [];
  const hi=lines.findIndex(l=>/date/i.test(l)&&/(montant|amount|d[ée]bit|cr[ée]dit)/i.test(l));const h0=hi<0?0:hi;
  const sep=(lines[h0].match(/;/g)||[]).length>=(lines[h0].match(/,/g)||[]).length?';':(lines[h0].includes('\t')?'\t':',');
  const split=l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())};
  const H=split(lines[h0]).map(s=>s.toLowerCase()),f=r=>H.findIndex(h=>r.test(h));
- const iD=f(/date/),iL=f(/libell|description|label|intitul|op[ée]ration|d[ée]tail|nom/),iA=f(/montant|amount/),iDe=f(/d[ée]bit/),iC=f(/cr[ée]dit/);
- const out=[];for(const l of lines.slice(h0+1)){const c=split(l);let ds=c[iD]||'';let m=ds.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/),date='';
+ const pick=(...rs)=>{for(const r of rs){const i=f(r);if(i>=0)return i}return -1};
+ const iD=f(/date/),iL=pick(/libell.*op[ée]r/,/libell.*(court|simpl)/,/^libell[ée]?$/,/description|intitul|label|d[ée]tail/,/^(?!.*compte).*libell/,/op[ée]ration|nom/),iCat=f(/^cat[ée]gorie/),iSub=f(/sous.?cat/),iA=f(/montant|amount/),iDe=f(/d[ée]bit/),iC=f(/cr[ée]dit/);
+ const out=[];for(const l of lines.slice(h0+1)){const c=split(l);let ds=c[iD]||'';const raw=(c[iL]||'').replace(/\s+/g,' ').trim(),cd=raw.match(/^CARTE X?\d*\s+(\d\d)\/(\d\d)\b/i);let m=ds.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/),date='';
   if(m)date=`${m[3].length===2?'20'+m[3]:m[3]}-${pad(m[2])}-${pad(m[1])}`;else if(/^\d{4}-\d{2}-\d{2}/.test(ds))date=ds.slice(0,10);if(!date)continue;
   let a=iA>=0?num(c[iA]):(iDe>=0&&c[iDe]?-Math.abs(num(c[iDe])):iC>=0?Math.abs(num(c[iC])):NaN);if(!isFinite(a)||!a)continue;
-  const label=(c[iL]||'Opération').replace(/\s+/g,' ').slice(0,80);out.push({date,label,amt:Math.abs(a),kind:a<0?'out':'in',cat:a<0?guessCat(label):'autre'})}
+  if(cd){const y=+date.slice(0,4)-(+cd[2]>+date.slice(5,7)?1:0);date=`${y}-${cd[2]}-${cd[1]}`}
+  let label=cleanLabel(raw)||'Opération';if(/^[A-Za-z0-9]{8,}$/.test(label)&&/\d/.test(label)&&/[a-z]/.test(label)&&/[A-Z]/.test(label))label=String(c[iSub]||c[iCat]||label).replace(/\s*\(.*$/,'')||label;let cat=a<0?guessCat(label):'autre';if(cat==='autre'&&a<0){const bs=bankCat(c[iSub]||'');cat=bs!=='autre'?bs:bankCat(c[iCat]||'')}
+  out.push({date,label,amt:Math.abs(a),kind:a<0?'out':'in',cat})}
  return out}
 function impView(){const ex=new Set(allTx().map(t=>t.date+'|'+t.amt+'|'+labelOf(t)));const rows=imp.filter(r=>!ex.has(r.date+'|'+r.amt+'|'+r.label));const outs=rows.filter(r=>r.kind==='out');
  $('#impv').innerHTML=`<p class="sm"><b>${rows.length}</b> opérations nouvelles (${outs.length} dépenses), ${imp.length-rows.length} doublons ignorés.</p>
  <label class="fld"><span>Payées par</span><div class="seg">${whoOpts(me).replace(/name="by"/g,'name="iby"')}</div></label>
+ <label class="fld"><span>Visibles par</span><div class="seg"><label><input class="radio" type="radio" name="ivis" value="shared" checked><span>Nous deux</span></label><label><input class="radio" type="radio" name="ivis" value="secret"><span>Moi seul</span></label></div></label>
  <label style="display:flex;gap:10px;align-items:center" class="sm"><span class="sw"><input type="checkbox" id="iin"><span></span></span>Importer aussi les crédits (salaires, remboursements)</label>
  <div class="scroll" style="max-height:300px;overflow:auto"><table class="stack"><thead><tr><th>Date</th><th>Libellé</th><th>Montant</th><th>Catégorie</th></tr></thead><tbody>${rows.slice(0,200).map((r,k)=>`<tr><td>${esc(r.date)}</td><td>${esc(r.label)}</td><td>${r.kind==='in'?'+':'−'}${eur(r.amt)}</td><td><select class="f" style="min-height:34px" data-k="${imp.indexOf(r)}">${CATS.map(c=>`<option value="${c.id}" ${r.cat===c.id?'selected':''}>${c.n}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>
  <button class="btn" data-act="imp-go" ${rows.length?'':'disabled'}>${ic('check')}Importer</button>`;icons();impView.rows=rows}
-async function impGo(){const by=sheet.querySelector('[name=iby]:checked')?.value||me,inc=$('#iin').checked;
+async function impGo(){const by=sheet.querySelector('[name=iby]:checked')?.value||me,vis=sheet.querySelector('[name=ivis]:checked')?.value||'shared',inc=$('#iin').checked;
  sheet.querySelectorAll('select[data-k]').forEach(s=>imp[+s.dataset.k].cat=s.value);
  const rows=impView.rows.filter(r=>inc||r.kind==='out');close();toast(`Import de ${rows.length} opérations…`);
- for(let i=0;i<rows.length;i+=10)await Promise.all(rows.slice(i,i+10).map(r=>store.put('tx',uid(),{amt:r.amt,kind:r.kind,date:r.date,by,pour:'nous',createdBy:me,ts:Date.now(),vis:'shared',cat:r.cat,label:r.label,note:'',imported:true}).catch(()=>{})));
- toast(`${rows.length} opérations importées`);feed(`a importé ${rows.length} opérations depuis un relevé`)}
+ const ts=Date.now();
+ const list=rows.map((r,k)=>{const d={amt:r.amt,kind:r.kind,date:r.date,by,pour:'nous',createdBy:me,ts:ts+k,cat:r.cat,label:r.label,note:'',imported:true};return [uid(),vis==='secret'?{...d,type:'secret'}:{...d,vis:'shared'}]});
+ try{await store.putMany(vis==='secret'?'priv':'tx',list)}catch(e){return}
+ toast(`${rows.length} opérations importées`);if(vis!=='secret')feed(`a importé ${rows.length} opérations depuis un relevé`)}
 
 /* ---------- Claude (votre abonnement) ---------- */
 function ctxData(){const m=ui.month,st=stats(m),pv=stats(addM(m,-1));
@@ -898,7 +920,7 @@ document.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='fwho'){ui.who=t.value;t.blur();render()}if(t.id==='fcat'){ui.cat=t.value;t.blur();render()}
  if(t.form?.id==='ftx'&&(t.name==='vis'||t.name==='kind'))visHint();
  if(t.form?.id==='ftx'&&t.name==='label'&&t.value){const g=guessCat(t.value);if(g!=='autre'){const r=t.form.querySelector(`[name=cat][value=${g}]`);if(r)r.checked=true}}
- if(t.id==='csv'&&t.files[0]){const txt=await t.files[0].text();imp=parseCSV(txt);if(!imp.length){$('#impv').innerHTML='<p class="sm" style="color:var(--coral)">Aucune opération reconnue. Vérifiez qu’il s’agit d’un export CSV avec des colonnes date, libellé et montant.</p>';return}impView()}});
+ if(t.id==='csv'&&t.files[0]){const buf=await t.files[0].arrayBuffer();let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(_){txt=new TextDecoder('windows-1252').decode(buf)}imp=parseCSV(txt);if(!imp.length){$('#impv').innerHTML='<p class="sm" style="color:var(--coral)">Aucune opération reconnue. Vérifiez qu’il s’agit d’un export CSV avec des colonnes date, libellé et montant.</p>';return}impView()}});
 document.addEventListener('keydown',e=>{if(e.target.id==='cmsg'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#fchat').requestSubmit()}});
 
 document.addEventListener('touchstart',()=>{},{passive:true});
