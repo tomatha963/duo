@@ -275,6 +275,34 @@ body.gated .app,body.gated .tabs{display:none}body.gated #gate{display:grid}
 .bankcta small{display:block;color:var(--mut);font-size:14px;margin-top:2px}.bankcta>svg{width:22px;height:22px}
 .amt .ib{color:#0c0c0d;align-self:center}
 .kindf{margin-bottom:12px}.pos{color:var(--grow);font-weight:600}
+/* qui dépense quoi */
+.qwho{margin-bottom:16px}.qwho .pd{width:12px;height:12px;border-radius:50%;display:inline-block}.qwho .chip.on .pd{box-shadow:0 0 0 2px var(--bg)}
+.pd.p0{background:var(--p0)}.pd.p1{background:var(--mint)}.pd.both{background:var(--soft2);box-shadow:inset 0 0 0 2px var(--mut)}
+.donut{position:relative;width:min(260px,100%);margin:4px auto 0;aspect-ratio:1}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.donut circle{fill:none;stroke-width:30}.donut circle.bg{stroke:var(--soft2)}
+.donut .seg{cursor:pointer;animation:segin .9s cubic-bezier(.2,.8,.2,1) backwards;transition:opacity .3s,stroke-width .3s}
+.donut .seg:hover{stroke-width:36}
+@keyframes segin{from{stroke-dasharray:0 var(--C)}}
+.donut .dc{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.donut .dc b{font:700 30px/1 var(--hd);letter-spacing:-.03em}.donut .dc span{font-size:13px;color:var(--mut);margin-top:4px}
+.legend2{display:grid;gap:2px}
+.lg{display:grid;grid-template-columns:12px 18px minmax(0,1fr) auto 76px;gap:10px;align-items:center;border:0;background:none;padding:9px 8px;border-radius:12px;font:inherit;font-size:14.5px;color:var(--ink);text-align:left;cursor:pointer}
+.lg:hover,.lg.on{background:var(--soft2)}.lg i{width:12px;height:12px;border-radius:4px}.lg svg{width:17px;height:17px}.lg b{text-align:right}
+.tkwrap{display:flex;justify-content:center;align-items:flex-start;padding:14px 0 26px}
+.ticket{--paper:#fffdf6;position:relative;width:min(380px,100%);background:var(--paper);color:#1b1b1b;padding:26px 22px 22px;font:13.5px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;filter:drop-shadow(0 18px 28px #0000002e);animation:print 1s cubic-bezier(.2,.8,.2,1) backwards}
+.ticket::before,.ticket::after{content:"";position:absolute;left:0;right:0;height:10px;background-size:14px 10px;background-repeat:repeat-x}
+.ticket::before{top:-10px;background-image:linear-gradient(45deg,var(--paper) 50%,transparent 50%),linear-gradient(-45deg,var(--paper) 50%,transparent 50%)}
+.ticket::after{bottom:-10px;background-image:linear-gradient(135deg,var(--paper) 50%,transparent 50%),linear-gradient(-135deg,var(--paper) 50%,transparent 50%)}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-18px)}to{clip-path:inset(-20px -40px -40px -40px)}}
+.tk-h{display:grid;justify-items:center;gap:2px;text-align:center;text-transform:uppercase;letter-spacing:.06em}
+.tk-h b{font:700 26px/1 var(--hd);letter-spacing:.2em;margin-bottom:6px}
+.tk-sep{border-top:1.5px dashed #1b1b1b55;margin:12px 0}
+.tk-l{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:baseline}
+.tk-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tk-l.rf{color:#1f9d5c}
+.tk-t{font-weight:700;font-size:16px}.tk-e{text-align:center;color:#777;margin:10px 0}
+.tk-f{text-align:center;margin:6px 0 10px;letter-spacing:.04em}
+.tk-bc{height:38px;margin:0 auto;width:72%;background:repeating-linear-gradient(90deg,#1b1b1b 0 2px,transparent 2px 4px,#1b1b1b 4px 5px,transparent 5px 8px,#1b1b1b 8px 11px,transparent 11px 12px)}
 /* toucher */
 :is(.btn,.chip,.ib,.tabs a,.tabs .plus,.nav,.mon button,button.row,.bankcta){position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent;transition:transform .45s cubic-bezier(.34,1.56,.64,1),background-color .25s,color .25s,box-shadow .25s}
 :is(.btn,.chip,.ib,.tabs a,.tabs .plus,.mon button):not(:disabled):active{transform:scale(.92);transition-duration:.1s}
@@ -389,7 +417,7 @@ const RULES=[['Matelas d’abord','Gardez 3 à 6 mois de dépenses sur des livre
 const S={members:{},tx:{},priv:{},goals:{},subs:{},wish:{},feed:{},cfg:{}};
 const CFG=window.DUO_CONFIG||{};
 let sb=null,hh=null,hcode='',me=null,mode='loading',loadedAt=Date.now();
-const ui={month:ym(today()),q:'',who:'all',cat:'all',kind:'all',save:ls.get('projSave',300),seen:ls.get('seen',0),question:''};
+const ui={month:ym(today()),q:'',who:'all',cat:'all',kind:'all',qwho:'',qcat:'',save:ls.get('projSave',300),seen:ls.get('seen',0),question:''};
 const nm=id=>id==='both'?'Nous deux':(S.members[id]?.nick||(id===me?'Moi':'Partenaire'));
 const memberIds=()=>{const ids=Object.keys(S.members).sort((a,b)=>(S.members[a].joined||0)-(S.members[b].joined||0));return ids};
 const pIdx=id=>{const i=memberIds().indexOf(id);return i<0?0:Math.min(i,1)};
@@ -509,7 +537,7 @@ function alerts(){const out=[],m=ym(today()),st=stats(m),bud=budgets(),d=new Dat
 const unread=()=>Object.values(S.feed).filter(f=>f.by!==me&&f.ts>ui.seen).length;
 
 /* ---------- views ---------- */
-const NAV=[['accueil','Accueil','layout-dashboard'],['depenses','Dépenses','receipt'],['analyse','Analyse','sparkles'],['conseiller','Conseiller','shield-check'],['objectifs','Objectifs','target'],['budgets','Budgets','gauge'],['alertes','Alertes','bell'],['reglages','Réglages','settings']];
+const NAV=[['accueil','Accueil','layout-dashboard'],['depenses','Dépenses','receipt'],['qui','Qui dépense quoi','chart-pie'],['analyse','Analyse','sparkles'],['conseiller','Conseiller','shield-check'],['objectifs','Objectifs','target'],['budgets','Budgets','gauge'],['alertes','Alertes','bell'],['reglages','Réglages','settings']];
 const route=()=>{const h=location.hash.slice(1);return NAV.some(n=>n[0]===h)?h:'accueil'};
 
 function chrome(){const r=route(),n=unread()+alerts().length;
@@ -567,7 +595,7 @@ function vAccueil(){const m=ui.month,st=stats(m),isNow=m===ym(today());
    ${top.length?`<div class="bars">${top.map(([c,a])=>{const b=budgets()[c],cl=b>0&&a>b?'o':b>0&&a>=b*.8?'w':'';return `<div class="bar"><span class="lb">${ic(CAT[c]?.i||'circle')}${esc(CAT[c]?.n||c)}</span><span><b>${eur0(a)}</b>${b>0?` <span class="mut sm">/ ${eur0(b)}</span>`:''}</span><span class="tr"><i class="${cl}" style="width:${Math.min(100,(b>0?a/b:a/max)*100)}%"></i></span></div>`}).join('')}</div>`:`<div class="empty">${ic('receipt')}<p>Aucune dépense ce mois.</p></div>`}</section>
   <section class="card c5"><div class="ch"><h3>Tendance sur 6 mois</h3></div><svg id="trend" class="proj" role="img" aria-label="Dépenses, épargne et revenus des six derniers mois"></svg>
    <div class="chips xs"><span class="tag ink">Dépenses</span><span class="tag mint">Épargne</span><span class="tag">— Revenus</span></div></section>
-  <section class="card c6"><div class="ch"><h3>Qui dépense quoi</h3></div>
+  <section class="card c6"><div class="ch"><h3>Qui dépense quoi</h3><a href="#qui">Détail ${ic('chevron-right')}</a></div>
    ${ids.length?`<div class="split" aria-hidden="true">${w0?`<div class="a" style="width:${w0/wt*100}%"></div>`:''}${wb?`<div style="width:${wb/wt*100}%;background:var(--soft2)"></div>`:''}${w1?`<div class="b" style="width:${w1/wt*100}%"></div>`:''}</div>
    <div class="who3">${[[ids[0],w0,'p0'],['both',wb,''],[ids[1],w1,'p1']].filter(x=>x[0]&&x[1]).map(([id,v,c])=>`<span><i class="pd ${c||'both'}"></i>${esc(id==='both'?'Commun':nm(id))}<b>${eur0(v)}</b></span>`).join('')}</div>`:''}
    ${bal&&bal.tot?`<div class="tip ${bal.amt<5||(S.cfg.settled||{})[m]?'good':''}"><span class="i">${ic('scale')}</span><div><b>${bal.amt<5?'Vous êtes à l’équilibre':(S.cfg.settled||{})[m]?'Équilibre réglé pour ce mois':`${esc(nm(bal.from))} doit ${eur(bal.amt)} à ${esc(nm(bal.to))}`}</b><p>Dépenses communes : ${eur0(bal.tot)}, réparties ${S.cfg.split==='prorata'?'au prorata des revenus':'à 50/50'}.</p>${bal.amt>=5&&!(S.cfg.settled||{})[m]?`<button class="btn sm ghost" data-act="settle" style="margin-top:8px;background:var(--soft2)">${ic('check')}Marquer comme réglé</button>`:''}</div></div>`:`<p class="mut sm">Quand vous serez deux, Duo calcule qui doit combien à l’autre sur les dépenses communes, à 50/50 ou au prorata des revenus.</p>`}</section>
@@ -595,6 +623,36 @@ function vDepenses(){const m=ui.month,q=ui.q.toLowerCase();
  <p class="mut sm" style="margin:0 6px 6px">${txs.length} opération${txs.length>1?'s':''} · ${ui.kind!=='in'?eur(out)+' de dépenses':''}${ui.kind==='all'?' · ':''}${ui.kind!=='out'?`<b class="pos">+${eur(inn)}</b> de rentrées`:''}${hidden?` · ${hidden} cachée${hidden>1?'s':''} par vous`:''}</p>
  ${txs.length?Object.entries(days).map(([d,a])=>`<div class="day">${esc(dayName(d))}</div><div class="list">${a.map(txRow).join('')}</div>`).join(''):`<div class="empty" style="padding:60px 16px">${ic('receipt')}<p>${ui.kind==='in'&&!q&&ui.cat==='all'&&ui.who==='all'?'Aucune rentrée ce mois. Ajoutez votre salaire avec + puis « Revenu », ou importez votre relevé avec l’option « Importer aussi les crédits ».':`Aucune opération ${q||ui.cat!=='all'||ui.who!=='all'||ui.kind!=='all'?'ne correspond':'ce mois'}.`}</p></div>`}`}
 
+// ---------- Qui dépense quoi : camembert par catégorie + ticket de caisse ----------
+const CATCOL={logement:'#5b7cfa',courses:'#2fbf71',factures:'#f2b33d',transport:'#3fb8e0',sante:'#ff7a8a',restaurants:'#ff8a3d',loisirs:'#a77bf3',shopping:'#e85dab',voyages:'#2fcfbd',abonnements:'#8a93a6',cadeaux:'#f25f4c',epargne:'#9fe8bd',autre:'#bdb8ad'};
+function vQui(){const m=ui.month,ids=memberIds(),opts=[...ids,'both'];if(!opts.includes(ui.qwho))ui.qwho=ids.includes(me)?me:opts[0];const w=ui.qwho;
+ const txs=allTx().filter(t=>ym(t.date)===m&&t.by===w&&t.kind!=='in');
+ const exp=txs.filter(t=>t.kind!=='refund'&&catOf(t)!=='epargne'),ref=txs.filter(t=>t.kind==='refund'&&catOf(t)!=='epargne'),sav=sum(txs.filter(t=>t.kind!=='refund'&&catOf(t)==='epargne'));
+ const by={};for(const t of exp){const c=catOf(t);by[c]=(by[c]||0)+t.amt}for(const t of ref){const c=catOf(t);by[c]=(by[c]||0)-t.amt}
+ const parts=Object.entries(by).filter(([,v])=>v>.004).sort((a,b)=>b[1]-a[1]),tot=sum(parts,p=>p[1]);if(ui.qcat&&!by[ui.qcat])ui.qcat='';
+ const r=78,C=2*Math.PI*r,gap=parts.length>1?3:0;let acc=0;
+ const segs=parts.map(([c,v],k)=>{const len=Math.max(0,v/tot*C-gap),o=-acc;acc+=v/tot*C;const dim=ui.qcat&&ui.qcat!==c;
+  return `<circle class="seg" cx="100" cy="100" r="${r}" stroke="${CATCOL[c]||CATCOL.autre}" style="--len:${len.toFixed(2)};--C:${C.toFixed(2)};stroke-dasharray:${len.toFixed(2)} ${C.toFixed(2)};stroke-dashoffset:${o.toFixed(2)};animation-delay:${k*70}ms;opacity:${dim?.25:1}" data-act="qcat" data-v="${c}"><title>${esc(CAT[c]?.n||c)} : ${eur(v)}</title></circle>`}).join('');
+ const shown=[...exp,...ref],lines=(ui.qcat?shown.filter(t=>catOf(t)===ui.qcat):shown).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+ const lab=t=>t.vis==='surprise'&&t.createdBy!==me?'Surprise':labelOf(t),who=w==='both'?'Commun':nm(w);
+ return `${demoBar()}<div class="head"><h1>Qui dépense quoi</h1>${monthNav()}</div>
+ <div class="chips qwho" role="group" aria-label="Personne">${opts.map((id,k)=>`<button class="chip ${w===id?'on':''}" data-act="qwho" data-v="${esc(id)}" aria-pressed="${w===id}"><i class="pd ${id==='both'?'both':'p'+pIdx(id)}"></i>${esc(id==='both'?'Commun':nm(id))}${id===me?' (vous)':''}</button>`).join('')}</div>
+ <div class="grid">
+ <section class="card c5"><div class="ch"><h3>Dépenses de ${esc(who)}</h3>${ui.qcat?`<button class="btn sm ghost" data-act="qcat" data-v="">${ic('x')}Tout</button>`:''}</div>
+  ${parts.length?`<div class="donut"><svg viewBox="0 0 200 200" role="img" aria-label="Répartition des dépenses de ${esc(who)} par catégorie"><circle cx="100" cy="100" r="${r}" class="bg"/>${segs}</svg><div class="dc"><b>${eur0(ui.qcat?by[ui.qcat]:tot)}</b><span>${ui.qcat?esc(CAT[ui.qcat]?.n||''):'dépensés'}</span></div></div>
+  <div class="legend2">${parts.map(([c,v])=>`<button class="lg ${ui.qcat===c?'on':''}" data-act="qcat" data-v="${c}"><i style="background:${CATCOL[c]||CATCOL.autre}"></i>${ic(CAT[c]?.i||'circle')}<span>${esc(CAT[c]?.n||c)}</span><span class="mut">${pct(v/tot)}</span><b>${eur0(v)}</b></button>`).join('')}</div>`:`<div class="empty">${ic('chart-pie')}<p>Aucune dépense pour ${esc(who)} ce mois.</p></div>`}
+  ${sav?`<p class="sm mut">${ic('piggy-bank')} Et ${eur0(sav)} mis de côté ce mois.</p>`:''}</section>
+ <section class="c7 tkwrap"><div class="ticket" aria-label="Ticket des dépenses de ${esc(who)}">
+  <div class="tk-h"><b>DUO</b><span>Ticket de ${esc(who)}</span><span>${esc(monthName(m))}${ui.qcat?' · '+esc(CAT[ui.qcat]?.n||''):''}</span></div>
+  <div class="tk-sep"></div>
+  ${lines.length?lines.map(t=>{const rf=t.kind==='refund';return `<div class="tk-l${rf?' rf':''}"><span>${t.date.slice(8,10)}/${t.date.slice(5,7)}</span><span class="tk-n">${esc(lab(t))}${rf?' (remb.)':''}</span><span>${rf?'−':''}${eur(t.amt).replace(/\s?€/,'')}</span></div>`}).join(''):'<p class="tk-e">Aucun article</p>'}
+  <div class="tk-sep"></div>
+  <div class="tk-l tk-t"><span></span><span class="tk-n">TOTAL</span><span>${eur(ui.qcat?Math.max(0,by[ui.qcat]||0):tot)}</span></div>
+  <div class="tk-l"><span></span><span class="tk-n">${lines.length} article${lines.length>1?'s':''}</span><span></span></div>
+  ${ref.length&&!ui.qcat?`<div class="tk-l"><span></span><span class="tk-n">dont remboursements</span><span>−${eur(sum(ref)).replace(/\s?€/,'')}</span></div>`:''}
+  ${sav&&!ui.qcat?`<div class="tk-l"><span></span><span class="tk-n">mis de côté (hors total)</span><span>${eur(sav).replace(/\s?€/,'')}</span></div>`:''}
+  <div class="tk-sep"></div><p class="tk-f">Merci et à bientôt ✦</p><div class="tk-bc" aria-hidden="true"></div></div></section>
+ </div>`}
 function vAnalyse(){const m=ui.month,A=analyse(m),st=A.st,inc=st.income||0;
  const C=2*Math.PI*62,col=A.score>=70?'var(--p1)':A.score>=45?'#f2b33d':'var(--coral)';
  const tri=[['Essentiels',st.type.need,.5,''],['Envies',st.type.want,.3,'w'],['Épargne',st.saved,.2,'m']];
@@ -696,7 +754,7 @@ function vReglages(){const mine=S.members[me]||{};
  </div>`}
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 
-const VIEWS={accueil:vAccueil,depenses:vDepenses,analyse:vAnalyse,conseiller:vConseiller,objectifs:vObjectifs,budgets:vBudgets,alertes:vAlertes,reglages:vReglages};
+const VIEWS={accueil:vAccueil,depenses:vDepenses,qui:vQui,analyse:vAnalyse,conseiller:vConseiller,objectifs:vObjectifs,budgets:vBudgets,alertes:vAlertes,reglages:vReglages};
 let pending=false,lastRoute='',tap=null;
 function render(){if(mode==='loading')return;chrome();
  const ae=document.activeElement;if($('#main').contains(ae)&&ae.matches('input,textarea,select')){pending=true;icons();return}
@@ -917,6 +975,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'budgets':budgetSheet();break;
  case 'bud-sug':sheet.querySelectorAll('#fbud input').forEach(i=>{if(!i.value&&i.placeholder)i.value=i.placeholder});break;
  case 'import':importSheet();break;
+ case 'qwho':ui.qwho=b.dataset.v;ui.qcat='';render();break;
+ case 'qcat':ui.qcat=ui.qcat===b.dataset.v?'':b.dataset.v;render();break;
  case 'kindf':ui.kind=b.dataset.v;render();break;
  case 'see-in':ui.kind='in';ui.cat='all';location.hash='depenses';break;
  case 'bank':bankSheet();break;
